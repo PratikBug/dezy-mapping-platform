@@ -18,11 +18,16 @@ export async function processObservation(vehicleId, observationId) {
     await db.query('SELECT pg_advisory_xact_lock(727100, $1)', [TYPES.indexOf(obs.type)]);
     const rule = RULES[obs.type];
 
-    const match = await db.query(
-      `SELECT ${FEATURE_COLUMNS} FROM map_features
+    // Find, then lock by primary key. Locking inside the distance-ordered (KNN) scan fails on
+    // some PostgreSQL builds with "attempted to lock invisible tuple".
+    const nearest = await db.query(
+      `SELECT feature_id FROM map_features
        WHERE type=$1 AND ST_DWithin(geom, ST_MakePoint($2,$3)::geography, $4)
-       ORDER BY geom <-> ST_MakePoint($2,$3)::geography LIMIT 1 FOR UPDATE`,
+       ORDER BY geom <-> ST_MakePoint($2,$3)::geography LIMIT 1`,
       [obs.type, obs.lng, obs.lat, rule.radiusM]);
+    const match = await db.query(
+      `SELECT ${FEATURE_COLUMNS} FROM map_features WHERE feature_id=$1 FOR UPDATE`,
+      [nearest.rows[0]?.feature_id ?? null]);
     let feature = match.rows[0];
 
     if (!feature) {
