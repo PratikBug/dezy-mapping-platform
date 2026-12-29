@@ -1,0 +1,38 @@
+x-backend: &backend
+  build: { context: ., dockerfile: backend/Dockerfile }
+  environment:
+    DATABASE_URL: postgres://dezy:${POSTGRES_PASSWORD:-dezy}@db:5432/dezy
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:-local-demo-only-secret}
+    REGISTRATION_KEY: ${REGISTRATION_KEY:-dev-registration-key}
+    DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-dev-dashboard}
+    CORS_ORIGIN: http://localhost:8080
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment: { POSTGRES_USER: dezy, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-dezy}", POSTGRES_DB: dezy }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dezy"], interval: 3s, retries: 30 }
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes: [redisdata:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 30 }
+  api:
+    <<: *backend
+    ports: ["127.0.0.1:3000:3000"]
+  worker:
+    <<: *backend
+    command: ["node", "src/worker.js"]
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [api]
+volumes:
+  pgdata:
+  redisdata:
