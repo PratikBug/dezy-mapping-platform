@@ -57,8 +57,8 @@ The design assumption of 10,000 vehicles uploading every 5-10 s means 1,000-2,00
 
 ## Status
 
-Verified: the tests, the load test and the dashboard with simulated vehicles, run natively.
-Not yet verified: `docker compose up` (images could not be pulled where this was built) and the CI workflow.
+Verified: the tests (locally and in CI, which also builds the dashboard), plus the load test and the dashboard with simulated vehicles, run natively.
+Not yet verified: `docker compose up` (images could not be pulled where this was built).
 
 ## Docs
 
